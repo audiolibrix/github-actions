@@ -56,6 +56,10 @@ on:
         description: Soubor workflow s deployem, spustí se na novém tagu.
         type: string
         default: deploy.yml
+      runner:
+        description: Runner pro rozhodnutí a ohlášení, třeba vlastní server, kde nestojí minuty Actions. Stačí mu git, curl a jq. Release sám běží vždy na ubuntu-latest.
+        type: string
+        default: ubuntu-latest
       title:
         description: Jméno, pod kterým se release ohlásí ve Slacku. Bez něj jméno repozitáře.
         type: string
@@ -84,9 +88,11 @@ on:
         required: false
 
 jobs:
+  # Pár sekund práce, která by na runneru GitHubu stála celou minutu, a běží
+  # každý den. Proto může na vlastní runner (input `runner`).
   decide:
     name: Rozhodnout o releasu
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     permissions:
       contents: read
       actions: read
@@ -112,9 +118,15 @@ jobs:
           IS_MANUAL: ${{ !inputs.scheduled }}
           IS_SECURITY_ONLY: ${{ inputs.security }}
         run: |
+          # API přes curl, ne gh: vlastní runner gh mít nemusí.
+          api() {
+            curl -fsS -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" "$GITHUB_API_URL$1"
+          }
+
           # Překlep v `bot` by jinak plánovaný běh neshodil, jen by nikdy nic
           # nevydal, protože by autorům commitů nikdy neodpovídal.
-          bot_id=$(gh api "/users/$(jq -rn --arg login "$BOT" '$login | @uri')" --jq .id) || {
+          bot_id=$(api "/users/$(jq -rn --arg login "$BOT" '$login | @uri')" | jq -r .id) || {
             echo "::error::Účet '$BOT' z inputu bot na GitHubu není, zkontroluj překlep."
             exit 1
           }
@@ -150,8 +162,8 @@ jobs:
           fi
 
           if [ "$decision" = release ]; then
-            ci=$(gh run list --workflow "$CI_WORKFLOW" --commit "$sha" --event push \
-              --json status,conclusion --jq '.[0] | "\(.status)/\(.conclusion)"')
+            ci=$(api "/repos/$GITHUB_REPOSITORY/actions/workflows/$CI_WORKFLOW/runs?head_sha=$sha&event=push&per_page=1" |
+              jq -r '.workflow_runs[0] // empty | "\(.status)/\(.conclusion)"')
             if [ "$ci" != completed/success ]; then
               echo "::warning::CI na $sha je '${ci:-žádné}', release se nedělá."
               decision=none
@@ -161,6 +173,8 @@ jobs:
           echo "Rozhodnutí: $decision"
           echo "decision=$decision" >> "$GITHUB_OUTPUT"
 
+  # Vždy na runneru GitHubu: npm ci instaluje všechny závislosti projektu
+  # i s jejich skripty, a ty na vlastní server nepatří.
   release:
     name: Vydat a spustit deploy
     needs: decide
@@ -224,7 +238,7 @@ jobs:
     name: Ohlásit
     needs: [decide, release]
     if: always() && (needs.decide.outputs.decision == 'waiting' || contains(needs.*.result, 'failure'))
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     permissions:
       contents: read
       actions: read
