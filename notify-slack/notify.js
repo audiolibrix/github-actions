@@ -30,11 +30,19 @@ async function describeRun(github, context) {
     commitTitle: await readCommitTitle(github, context),
     commitUrl: `${repoUrl}/commit/${context.sha}`,
     runUrl: `${repoUrl}/actions/runs/${context.runId}`,
-    // U opakovaného běhu je `actor` ten, kdo běh spustil poprvé.
-    triggeredBy: formatMention(process.env.GITHUB_TRIGGERING_ACTOR || context.actor, slackIds),
+    triggeredBy: formatMention(readStartedBy(context), slackIds),
     repoOwners: parseLogins(process.env.NOTIFY_OWNER).map((login) => formatMention(login, slackIds)),
     trigger: describeTrigger(context),
   };
+}
+
+// Deploy spuštěný sdíleným Release workflow spustil github-actions[bot];
+// kdo spustil release, mu Release předá v inputu `started-by`. U opakovaného
+// běhu je `actor` ten, kdo běh spustil poprvé.
+function readStartedBy(context) {
+  return context.payload.inputs?.['started-by']
+    || process.env.GITHUB_TRIGGERING_ACTOR
+    || context.actor;
 }
 
 // GitHub login → Slack member ID ze slack-users.json v privátním repu.
