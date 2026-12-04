@@ -22,7 +22,15 @@
 # čekají za jinou prací, přijde to do Slacku.
 #
 # Volající repo potřebuje release-it v devDependencies, jeho nastavení
-# (.release-it.json) a deploy workflow s `workflow_dispatch`.
+# (.release-it.json) a deploy workflow s `workflow_dispatch` a nepovinným
+# inputem `started-by`:
+#
+#   on:
+#     workflow_dispatch:
+#       inputs:
+#         started-by:
+#           type: string
+#           required: false
 name: Release
 
 on:
@@ -225,13 +233,16 @@ jobs:
           INCREMENT: ${{ inputs.increment }}
         run: npx release-it "$INCREMENT" --ci
 
+      # Deploy spuštěný vestavěným tokenem spustil github-actions[bot], proto
+      # se mu předá, kdo spustil release, a notify-slack pak označí jeho.
       - name: Spustit deploy na tagu
         env:
           GH_TOKEN: ${{ github.token }}
           DEPLOY_WORKFLOW: ${{ inputs.deploy-workflow }}
+          STARTED_BY: ${{ github.triggering_actor }}
         run: |
           tag=$(git describe --tags --exact-match HEAD)
-          gh workflow run "$DEPLOY_WORKFLOW" --ref "$tag"
+          gh workflow run "$DEPLOY_WORKFLOW" --ref "$tag" -f started-by="$STARTED_BY"
           echo "Deploy spuštěný na $tag."
 
   announce:
