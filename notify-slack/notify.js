@@ -31,7 +31,7 @@ async function describeRun(github, context) {
     commitUrl: `${repoUrl}/commit/${context.sha}`,
     runUrl: `${repoUrl}/actions/runs/${context.runId}`,
     triggeredBy: formatMention(readStartedBy(context), slackIds),
-    repoOwners: parseLogins(process.env.NOTIFY_OWNER).map((login) => formatMention(login, slackIds)),
+    repoOwners: readRepoOwners().map((login) => formatMention(login, slackIds)),
     trigger: describeTrigger(context),
   };
 }
@@ -63,6 +63,13 @@ async function readSlackIds() {
     console.log(`Mapování na Slack ID se nepodařilo načíst: ${error.message}`);
     return {};
   }
+}
+
+// Jestli zpráva vlastníka označí, rozhoduje volající přes `tag-owner` — jen on
+// ví, jestli po vlastníkovi něco chce.
+function readRepoOwners() {
+  if (process.env.NOTIFY_TAG_OWNER === 'false') return [];
+  return parseLogins(process.env.NOTIFY_OWNER);
 }
 
 // Loginy oddělené mezerami nebo čárkami, `@` nepovinný.
@@ -147,7 +154,7 @@ function composeFailureMessage(run, failedJobs, failedJobIds) {
     `❌ *${run.title}* – selhal běh ${formatCommit(run)}`,
     ...details,
     process.env.NOTIFY_FAILURE_TEXT,
-    formatOrigin(run, run.repoOwners),
+    formatOrigin(run),
     `<${run.runUrl}|Otevřít běh> · <${run.commitUrl}|Commit>`,
   ].filter(Boolean).join('\n');
 }
@@ -178,9 +185,8 @@ function formatCommit(run) {
   return `<${run.commitUrl}|\`${run.shortSha}\`> „${escapeSlack(run.commitTitle)}“`;
 }
 
-// Vlastníka repa uvádí jen zpráva o selhání — jen tehdy má na co reagovat.
-function formatOrigin(run, repoOwners = []) {
-  const owners = repoOwners.length > 0 ? ` · vlastník: ${repoOwners.join(', ')}` : '';
+function formatOrigin(run) {
+  const owners = run.repoOwners.length > 0 ? ` · vlastník: ${run.repoOwners.join(', ')}` : '';
   return `Spustil: ${run.triggeredBy} · ${run.trigger}${owners}`;
 }
 
