@@ -147,7 +147,7 @@ function composeFailureMessage(run, failedJobs, failedJobIds) {
     `❌ *${run.title}* – selhal běh ${formatCommit(run)}`,
     ...details,
     process.env.NOTIFY_FAILURE_TEXT,
-    formatOrigin(run),
+    formatOrigin(run, run.repoOwners),
     `<${run.runUrl}|Otevřít běh> · <${run.commitUrl}|Commit>`,
   ].filter(Boolean).join('\n');
 }
@@ -178,8 +178,9 @@ function formatCommit(run) {
   return `<${run.commitUrl}|\`${run.shortSha}\`> „${escapeSlack(run.commitTitle)}“`;
 }
 
-function formatOrigin(run) {
-  const owners = run.repoOwners.length > 0 ? ` · vlastník: ${run.repoOwners.join(', ')}` : '';
+// Vlastníka repa uvádí jen zpráva o selhání — jen tehdy má na co reagovat.
+function formatOrigin(run, repoOwners = []) {
+  const owners = repoOwners.length > 0 ? ` · vlastník: ${repoOwners.join(', ')}` : '';
   return `Spustil: ${run.triggeredBy} · ${run.trigger}${owners}`;
 }
 

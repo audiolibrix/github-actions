@@ -73,7 +73,7 @@ on:
         type: string
         required: false
       owner:
-        description: GitHub login vlastníka repa, zpráva do Slacku ho označí.
+        description: GitHub login vlastníka repa, zpráva do Slacku o selhání deploye ho označí.
         type: string
         required: false
       people-repository:

@@ -11,7 +11,8 @@
 #
 #   uses: audiolibrix/github-actions/notify-slack@v1
 #
-# Zprávy tagují toho, kdo běh spustil, a vlastníka repa (input `owner`).
+# Zprávy tagují toho, kdo běh spustil. Zpráva o selhání navíc taguje vlastníka
+# repa (input `owner`), ostatní zprávy ho neuvádějí.
 # Když má ruční spuštění vyplněný input workflow `started-by` (vyplňuje ho
 # sdílený Release workflow, který deploy spouští za člověka), tagují jeho.
 # Slack ID k GitHub loginům sem do veřejného repa nepatří.
@@ -48,7 +49,7 @@ inputs:
     required: false
     default: ${{ github.token }}
   owner:
-    description: GitHub login vlastníka repa, víc loginů oddělte mezerou. Bez něj zpráva vlastníka neuvede.
+    description: GitHub login vlastníka repa, víc loginů oddělte mezerou. Uvede ho jen zpráva o selhání.
     required: false
   people-repository:
     description: Privátní repo (`owner/repo`) se souborem slack-users.json, který mapuje GitHub login na Slack member ID.
