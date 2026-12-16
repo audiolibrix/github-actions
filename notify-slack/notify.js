@@ -31,7 +31,7 @@ async function describeRun(github, context) {
     commitUrl: `${repoUrl}/commit/${context.sha}`,
     runUrl: `${repoUrl}/actions/runs/${context.runId}`,
     triggeredBy: formatMention(readStartedBy(context), slackIds),
-    repoOwners: readRepoOwners().map((login) => formatMention(login, slackIds)),
+    repoOwners: parseLogins(process.env.NOTIFY_OWNER).map((login) => formatMention(login, slackIds)),
     trigger: describeTrigger(context),
   };
 }
@@ -63,13 +63,6 @@ async function readSlackIds() {
     console.log(`Mapování na Slack ID se nepodařilo načíst: ${error.message}`);
     return {};
   }
-}
-
-// Jestli zpráva vlastníka označí, rozhoduje volající přes `tag-owner` — jen on
-// ví, jestli po vlastníkovi něco chce.
-function readRepoOwners() {
-  if (process.env.NOTIFY_TAG_OWNER === 'false') return [];
-  return parseLogins(process.env.NOTIFY_OWNER);
 }
 
 // Loginy oddělené mezerami nebo čárkami, `@` nepovinný.

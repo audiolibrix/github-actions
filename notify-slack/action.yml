@@ -11,13 +11,12 @@
 #
 #   uses: audiolibrix/github-actions/notify-slack@v1
 #
-# Zprávy tagují toho, kdo běh spustil, a vlastníka repa (input `owner`).
-# Když má ruční spuštění vyplněný input workflow `started-by` (vyplňuje ho
-# sdílený Release workflow, který deploy spouští za člověka), tagují místo
-# spouštějícího jeho.
-# Vlastníka tagují jen tehdy, když po něm volající něco chce. Rozhoduje o tom
-# inputem `tag-owner`, třeba `${{ contains(needs.*.result, 'failure') }}`
-# u výsledku, aby vlastníka úspěšný běh zbytečně netahal do kanálu.
+# Zprávy tagují toho, kdo běh spustil. Když má ruční spuštění vyplněný input
+# workflow `started-by` (vyplňuje ho sdílený Release workflow, který deploy
+# spouští za člověka), tagují místo spouštějícího jeho.
+# Vlastníka repa (input `owner`) taguje jen zpráva, které ho volající předá.
+# Kdy po něm něco chce, ví jen volající; u výsledku deploye to bývá jen
+# selhání, u ohlášení čekajícího releasu vždy.
 # Slack ID k GitHub loginům sem do veřejného repa nepatří.
 # Jsou v souboru slack-users.json v privátním repu, které čte GitHub App
 # s právem jen na to repo. Bez ní zprávy uvedou jen loginy.
@@ -52,12 +51,13 @@ inputs:
     required: false
     default: ${{ github.token }}
   owner:
-    description: GitHub login vlastníka repa, víc loginů oddělte mezerou. Bez něj zpráva vlastníka neuvede.
+    # Výraz v popisu je bez ${{ }}, ať se nevyhodnocuje.
+    description: >-
+      GitHub login vlastníka repa, víc loginů oddělte mezerou. Předávejte ho jen
+      u zpráv, na které má vlastník reagovat, třeba
+      `contains(needs.*.result, 'failure') && vars.OWNER || ''`.
+      Prázdný znamená, že zpráva vlastníka neuvede.
     required: false
-  tag-owner:
-    description: "`false`, když zpráva vlastníka uvádět nemá. Volající tak rozhodne, kdy po vlastníkovi něco chce."
-    required: false
-    default: "true"
   people-repository:
     description: Privátní repo (`owner/repo`) se souborem slack-users.json, který mapuje GitHub login na Slack member ID.
     required: false
@@ -95,7 +95,6 @@ runs:
     - uses: actions/github-script@v8
       env:
         NOTIFY_OWNER: ${{ inputs.owner }}
-        NOTIFY_TAG_OWNER: ${{ inputs.tag-owner }}
         NOTIFY_PEOPLE_REPOSITORY: ${{ inputs.people-repository }}
         NOTIFY_PEOPLE_TOKEN: ${{ steps.people-token.outputs.token }}
         NOTIFY_WEBHOOK: ${{ inputs.webhook }}
